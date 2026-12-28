@@ -1,4 +1,6 @@
+from datetime import date
 from io import BytesIO
+import re
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -61,3 +63,47 @@ async def inspect(request: Request, sheet: str = ""):
     selected = sheet or book.sheetnames[0]
     ws, headers = table(book, selected)
     return {"sheets": book.sheetnames, "sheet": selected, "headers": headers, "rows": ws.max_row - 1}
+
+
+def suggestions(ws, headers):
+    seen = {}
+    changes = []
+    for row in ws.iter_rows(min_row=2):
+        values = tuple((cell.data_type, cell.value) for cell in row)
+        if all(cell.value is None for cell in row):
+            continue
+        if values in seen:
+            changes.append(dict(row=row[0].row, col=0, column="Entire row", before="Matches row " + str(seen[values]),
+                                after="Remove row", reason="Exact duplicate", kind="duplicate"))
+            continue
+        seen[values] = row[0].row
+        for cell, header in zip(row, headers):
+            value = cell.value
+            if cell.data_type != "s" or not isinstance(value, str):
+                continue
+            after = value.strip()
+            reason = "Extra spaces"
+            kind = "text"
+            if header.casefold() == "status":
+                standard = {"interview scheduled": "Interview", "interview": "Interview",
+                            "applied": "Applied", "rejected": "Rejected"}
+                if after.casefold() in standard:
+                    after = standard[after.casefold()]
+                    reason = "Standardize status"
+            match = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", after)
+            if match and "date" in header.casefold():
+                a, b, year = map(int, match.groups())
+                if 1 <= a <= 12 and 1 <= b <= 12 and a != b and year > 0:
+                    after = [date(year, a, b).isoformat(), date(year, b, a).isoformat()]
+                    reason = "Choose date order"
+                    kind = "date"
+            if value != after:
+                changes.append(dict(row=cell.row, col=cell.column, column=header, before=value,
+                                    after=after, reason=reason, kind=kind))
+    return changes
+
+
+@app.post("/review")
+async def review(request: Request, sheet: str):
+    book = await workbook(request)
+    return suggestions(*table(book, sheet))

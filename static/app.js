@@ -11,6 +11,7 @@ async function request(path, params = {}) {
 }
 
 async function inspect(selected = '') {
+  byId('changes').hidden = true
   status.textContent = 'Reading workbook…'
   try {
     if (!file.name.toLowerCase().endsWith('.xlsx')) throw Error('Choose an .xlsx file.')
@@ -23,6 +24,8 @@ async function inspect(selected = '') {
     byId('details').hidden = false
     status.textContent = ''
   } catch (error) {
+    byId('details').hidden = true
+    byId('upload').hidden = false
     status.textContent = error.message
   }
 }
@@ -36,6 +39,7 @@ function choose(next) {
 picker.onchange = () => choose(picker.files[0])
 sheet.onchange = () => inspect(sheet.value)
 byId('replace').onclick = () => {
+  byId('changes').hidden = true
   picker.value = ''
   byId('details').hidden = true
   byId('upload').hidden = false
@@ -51,4 +55,85 @@ drop.ondrop = event => {
   event.preventDefault()
   drop.classList.remove('drag')
   choose(event.dataTransfer.files[0])
+}
+
+let suggestions = []
+let edits = []
+const rows = byId('rows')
+const filter = byId('filter')
+const source = byId('source')
+source.oninput = () => { byId('changes').hidden = true }
+
+function update() {
+  let count = 0
+  edits.forEach((edit, index) => {
+    const row = rows.children[index]
+    const selected = edit.selected
+    count += Number(selected)
+    row.hidden = filter.value !== 'all' && selected !== (filter.value === 'selected')
+    row.cells[4].textContent = selected ? edit.value : edit.before
+    row.cells[4].classList.toggle('changed', selected)
+  })
+  byId('count').textContent = count + ' of ' + edits.length + ' selected'
+}
+
+function render() {
+  rows.replaceChildren()
+  edits = suggestions.map(item => ({
+    ...item, selected: item.kind === 'text', value: item.kind === 'date' ? '' : item.after
+  }))
+  for (const edit of edits) {
+    const row = rows.insertRow()
+    const label = edit.column + ' · Row ' + edit.row
+    const check = document.createElement('input')
+    check.type = 'checkbox'
+    check.checked = edit.selected
+    check.disabled = edit.kind === 'date'
+    check.setAttribute('aria-label', 'Apply ' + label)
+    check.onchange = () => {
+      edit.selected = check.checked
+      update()
+    }
+    row.insertCell().append(check)
+    row.insertCell().textContent = label
+    row.insertCell().textContent = edit.before
+    const proposed = row.insertCell()
+    if (edit.kind === 'duplicate') {
+      proposed.textContent = edit.value
+    } else {
+      const control = document.createElement(edit.kind === 'date' ? 'select' : 'input')
+      control.setAttribute('aria-label', 'Proposed ' + label)
+      if (edit.kind === 'date') {
+        control.add(new Option('Choose a date', ''))
+        for (const value of edit.after) control.add(new Option(value, value))
+      }
+      control.value = edit.value
+      control.oninput = () => {
+        edit.value = control.value
+        check.disabled = !edit.value
+        check.checked = edit.selected = Boolean(edit.value)
+        update()
+      }
+      proposed.append(control)
+    }
+    row.insertCell()
+    row.insertCell().textContent = edit.reason
+  }
+  filter.value = 'all'
+  update()
+}
+filter.onchange = update
+byId('undo').onclick = render
+byId('review').onclick = async () => {
+  if (!source.value.trim()) return source.focus()
+  status.textContent = 'Checking rows…'
+  try {
+    suggestions = await (await request('/review', {sheet: sheet.value, source: source.value})).json()
+    render()
+    byId('changes').hidden = false
+    status.textContent = suggestions.length ? '' : 'No changes suggested.'
+    byId('changes').scrollIntoView({block: 'start'})
+  } catch (error) {
+    status.textContent = error.message
+  }
 }

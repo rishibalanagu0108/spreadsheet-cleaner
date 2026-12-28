@@ -25,6 +25,15 @@ button:hover, .drop:hover, .drag { background: #eaf5f1 }
 .fields label { display: grid; gap: 6px; font-weight: 600; min-width: 0 }
 .fields input, select { min-width: 0; font-weight: 400 }
 #status { margin-top: 16px }
+.scroll { overflow: auto; margin: 18px 0; max-height: 52vh }
+table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px }
+th { background: #eff4f5; position: sticky; top: 0; color: #405963; font-size: 13px }
+td, th { padding: 12px; border-bottom: 1px solid #e2e8eb; overflow-wrap: anywhere; max-width: 220px }
+td input, td select { width: 160px; padding: 7px }
+td input[type=checkbox] { width: 20px; height: 20px; accent-color: #096a58 }
+.changed { color: #096a58; font-weight: 600 }
+#review { margin-bottom: 0 }
+button:disabled { opacity: .55; cursor: default }
 @media(max-width: 620px) {
   .private { display: none }
   main, section { padding: 16px }

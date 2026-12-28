@@ -28,3 +28,17 @@ def test_invalid():
     assert client.post("/inspect", content=b"bad").status_code == 422
     assert client.post("/inspect?sheet=Missing", content=sample()).status_code == 422
     assert client.post("/inspect", content=b"x" * 10485761).status_code == 413
+
+
+def test_review():
+    book = Workbook()
+    ws = book.active
+    ws.append(["Name", "Status", "Date"])
+    ws.append([" Acme ", "interview scheduled", "03/04/2026"])
+    ws.append([" Acme ", "interview scheduled", "03/04/2026"])
+    output = BytesIO()
+    book.save(output)
+    edits = client.post("/review?sheet=Sheet", content=output.getvalue()).json()
+    assert [edit["after"] for edit in edits] == [
+        "Acme", "Interview", ["2026-03-04", "2026-04-03"], "Remove row"
+    ]

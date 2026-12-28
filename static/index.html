@@ -24,8 +24,22 @@
       <label>Source<input id="source" maxlength="100" placeholder="e.g. Job tracker"></label>
     </div>
     <p id="summary"></p>
+    <button id="review" class="button">Review changes</button>
   </section>
   <p id="status" role="status"></p>
+  <section id="changes" hidden>
+    <div class="row">
+      <h2>Suggested edits</h2>
+      <label>Show <select id="filter"><option value="all">All changes</option><option value="selected">Selected</option><option value="pending">Skipped</option></select></label>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Apply</th><th>Cell</th><th>Original</th><th>Proposed</th><th>Preview</th><th>Reason</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="row"><p id="count" aria-live="polite"></p><button id="undo">Reset edits</button></div>
+  </section>
 </main>
 <script type="module" src="/static/app.js"></script>
 </html>
