@@ -33,6 +33,9 @@ def test_review_ui():
                 assert page.locator("td").nth(4).inner_text() == "interview"
                 page.locator("#undo").click()
                 assert check.is_checked()
+                with page.expect_download() as download:
+                    page.locator("#download").click()
+                assert download.value.suggested_filename == "test-clean.xlsx"
                 for width in [390, 1440]:
                     page.set_viewport_size({"width": width, "height": 900})
                     assert page.evaluate("document.documentElement.scrollWidth") == width

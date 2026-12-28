@@ -65,6 +65,7 @@ const source = byId('source')
 source.oninput = () => { byId('changes').hidden = true }
 
 function update() {
+  byId('result').textContent = ''
   let count = 0
   edits.forEach((edit, index) => {
     const row = rows.children[index]
@@ -75,6 +76,7 @@ function update() {
     row.cells[4].classList.toggle('changed', selected)
   })
   byId('count').textContent = count + ' of ' + edits.length + ' selected'
+  byId('download').disabled = !count
 }
 
 function render() {
@@ -135,5 +137,30 @@ byId('review').onclick = async () => {
     byId('changes').scrollIntoView({block: 'start'})
   } catch (error) {
     status.textContent = error.message
+  }
+}
+
+byId('download').onclick = async () => {
+  const button = byId('download')
+  const result = byId('result')
+  button.disabled = true
+  result.textContent = 'Preparing your copy…'
+  try {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('sheet', sheet.value)
+    body.append('edits', JSON.stringify(edits.filter(item => item.selected)))
+    const response = await fetch('/export', {method: 'POST', body})
+    if (!response.ok) throw Error((await response.json()).detail)
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(await response.blob())
+    link.download = file.name.replace(/\.xlsx$/i, '-clean.xlsx')
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    result.textContent = 'Clean copy ready. Your original file is unchanged.'
+  } catch (error) {
+    result.textContent = error.message
+  } finally {
+    button.disabled = false
   }
 }

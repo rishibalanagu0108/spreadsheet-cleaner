@@ -1,11 +1,12 @@
 from datetime import date
+import json
 from io import BytesIO
 import re
 from pathlib import Path
 from zipfile import ZipFile
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request, UploadFile, Form
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from openpyxl import load_workbook
 
@@ -26,6 +27,12 @@ async def workbook(request: Request):
         data.extend(chunk)
         if len(data) > LIMIT:
             raise HTTPException(413, "Choose a workbook under 10 MB.")
+    return parse(data)
+
+
+def parse(data):
+    if len(data) > LIMIT:
+        raise HTTPException(413, "Choose a workbook under 10 MB.")
     try:
         with ZipFile(BytesIO(data)) as archive:
             parts = archive.infolist()
@@ -38,6 +45,8 @@ async def workbook(request: Request):
             if "xl/workbook.xml" not in archive.namelist():
                 raise ValueError
         book = load_workbook(BytesIO(data), rich_text=True)
+        if any(ws.merged_cells or ws.tables for ws in book):
+            raise HTTPException(422, "Choose a workbook without merged cells or Excel tables.")
         if sum(ws.max_row * ws.max_column for ws in book) > 250000:
             raise HTTPException(413, "Choose a workbook with at most 250,000 cells.")
         return book
@@ -107,3 +116,40 @@ def suggestions(ws, headers):
 async def review(request: Request, sheet: str):
     book = await workbook(request)
     return suggestions(*table(book, sheet))
+
+
+@app.post("/export")
+async def export(file: UploadFile, sheet: str = Form(), edits: str = Form()):
+    book = parse(await file.read(LIMIT + 1))
+    ws, headers = table(book, sheet)
+    allowed = {(item["row"], item["col"]): item for item in suggestions(ws, headers)}
+    remove = []
+    try:
+        for edit in json.loads(edits):
+            position = (edit["row"], edit["col"])
+            item = allowed.pop(position)
+            value = edit["value"]
+            if not isinstance(value, str) or not value or len(value) > 32767:
+                raise ValueError
+            if item["kind"] == "duplicate":
+                if value != "Remove row":
+                    raise ValueError
+                remove.append(item["row"])
+            else:
+                cell = ws.cell(*position)
+                if item["kind"] == "date":
+                    if value not in item["after"]:
+                        raise ValueError
+                    cell.value = date.fromisoformat(value)
+                else:
+                    cell.value = value
+                    cell.data_type = "s"
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, "Review the proposed edits again before export.") from exc
+    if remove and any(cell.data_type == "f" for tab in book for row in tab for cell in row):
+        raise HTTPException(422, "Skip duplicate removal in workbooks with formulas to preserve references.")
+    for row in sorted(remove, reverse=True):
+        ws.delete_rows(row)
+    output = BytesIO()
+    book.save(output)
+    return Response(output.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
