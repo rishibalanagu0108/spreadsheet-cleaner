@@ -1,11 +1,11 @@
 from datetime import date
-import json
+from pydantic import Base64Bytes, BaseModel
 from io import BytesIO
 import re
 from pathlib import Path
 from zipfile import ZipFile
 
-from fastapi import FastAPI, HTTPException, Request, UploadFile, Form
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from openpyxl import load_workbook
@@ -118,17 +118,29 @@ async def review(request: Request, sheet: str):
     return suggestions(*table(book, sheet))
 
 
+class Edit(BaseModel):
+    row: int
+    col: int
+    value: str
+
+
+class Export(BaseModel):
+    file: Base64Bytes
+    sheet: str
+    edits: list[Edit]
+
+
 @app.post("/export")
-async def export(file: UploadFile, sheet: str = Form(), edits: str = Form()):
-    book = parse(await file.read(LIMIT + 1))
-    ws, headers = table(book, sheet)
+def export(payload: Export):
+    book = parse(payload.file)
+    ws, headers = table(book, payload.sheet)
     allowed = {(item["row"], item["col"]): item for item in suggestions(ws, headers)}
     remove = []
     try:
-        for edit in json.loads(edits):
-            position = (edit["row"], edit["col"])
+        for edit in payload.edits:
+            position = (edit.row, edit.col)
             item = allowed.pop(position)
-            value = edit["value"]
+            value = edit.value
             if not isinstance(value, str) or not value or len(value) > 32767:
                 raise ValueError
             if item["kind"] == "duplicate":

@@ -1,7 +1,7 @@
 from io import BytesIO
 from fastapi.testclient import TestClient
 from openpyxl import Workbook, load_workbook
-import json
+from base64 import b64encode
 
 from app import app
 
@@ -46,8 +46,7 @@ def test_review():
 
 
 def export(data, edits):
-    return client.post("/export", files={"file": ("test.xlsx", data)},
-                       data={"sheet": "Sheet", "edits": json.dumps(edits)})
+    return client.post("/export", json={"file": b64encode(data).decode(), "sheet": "Sheet", "edits": edits})
 
 
 def test_export_round_trip():

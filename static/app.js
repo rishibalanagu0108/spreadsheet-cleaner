@@ -146,11 +146,14 @@ byId('download').onclick = async () => {
   button.disabled = true
   result.textContent = 'Preparing your copy…'
   try {
-    const body = new FormData()
-    body.append('file', file)
-    body.append('sheet', sheet.value)
-    body.append('edits', JSON.stringify(edits.filter(item => item.selected)))
-    const response = await fetch('/export', {method: 'POST', body})
+    const data = await new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result.split(',')[1])
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(file)
+    })
+    const body = JSON.stringify({file: data, sheet: sheet.value, edits: edits.filter(item => item.selected)})
+    const response = await fetch('/export', {method: 'POST', headers: {'Content-Type': 'application/json'}, body})
     if (!response.ok) throw Error((await response.json()).detail)
     const link = document.createElement('a')
     link.href = URL.createObjectURL(await response.blob())
