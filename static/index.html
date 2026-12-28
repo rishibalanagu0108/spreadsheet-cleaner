@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spreadsheet Cleaner</title>
+<link rel="stylesheet" href="/static/style.css">
+<header><div class="brand"><span class="mark" aria-hidden="true">▦</span> Spreadsheet Cleaner</div><span class="private">Private workspace</span></header>
+<main>
+  <div class="intro"><h1>Clean a workbook</h1><p>Review suggested edits before downloading a fresh Excel copy.</p></div>
+  <section id="upload">
+    <label class="drop" for="file">
+      <span class="file-icon" aria-hidden="true">↑</span>
+      <strong>Drop an Excel workbook here</strong>
+      <span>or browse your computer</span>
+      <span class="button">Choose file</span>
+      <small>.xlsx · Up to 10 MB</small>
+      <input id="file" type="file" accept=".xlsx">
+    </label>
+  </section>
+  <section id="details" hidden>
+    <div class="row"><h2 id="name"></h2><button id="replace">Change file</button></div>
+    <div class="fields">
+      <label>Worksheet<select id="sheet"></select></label>
+      <label>Source<input id="source" maxlength="100" placeholder="e.g. Job tracker"></label>
+    </div>
+    <p id="summary"></p>
+  </section>
+  <p id="status" role="status"></p>
+</main>
+<script type="module" src="/static/app.js"></script>
+</html>

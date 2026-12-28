@@ -1,0 +1,11 @@
+.genesis/
+.env*
+.venv/
+__pycache__/
+.pytest_cache/
+*.xlsx
+*.xls*
+*.csv
+*.db*
+*.sqlite*
+data/
