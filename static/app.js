@@ -65,6 +65,7 @@ const source = byId('source')
 source.oninput = () => { byId('changes').hidden = true }
 
 function update() {
+  byId('retry').hidden = true
   byId('result').textContent = ''
   let count = 0
   edits.forEach((edit, index) => {
@@ -120,6 +121,14 @@ function render() {
     }
     row.insertCell()
     row.insertCell().textContent = edit.reason
+    if (edit.kind === 'text' && edit.before.length <= 500) {
+      const label = document.createElement('label')
+      const remember = document.createElement('input')
+      remember.type = 'checkbox'
+      remember.onchange = () => { edit.remember = remember.checked }
+      label.append(remember, ' Remember rule')
+      row.cells[5].append(document.createElement('br'), label)
+    }
   }
   filter.value = 'all'
   update()
@@ -152,7 +161,7 @@ byId('download').onclick = async () => {
       reader.onerror = () => reject(reader.error)
       reader.readAsDataURL(file)
     })
-    const body = JSON.stringify({file: data, sheet: sheet.value, edits: edits.filter(item => item.selected)})
+    const body = JSON.stringify({file: data, sheet: sheet.value, source: source.value, edits: edits.filter(item => item.selected)})
     const response = await fetch('/export', {method: 'POST', headers: {'Content-Type': 'application/json'}, body})
     if (!response.ok) throw Error((await response.json()).detail)
     const link = document.createElement('a')
@@ -160,9 +169,26 @@ byId('download').onclick = async () => {
     link.download = file.name.replace(/\.xlsx$/i, '-clean.xlsx')
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-    result.textContent = 'Clean copy ready. Your original file is unchanged.'
+    const sync = response.headers.get('X-Rule-Status')
+    result.textContent = 'Clean copy ready. ' + (sync === 'No rules selected' ? '' : sync)
+    byId('retry').hidden = !sync.startsWith('Local only')
   } catch (error) {
     result.textContent = error.message
+  } finally {
+    button.disabled = false
+  }
+}
+
+byId('retry').onclick = async () => {
+  const button = byId('retry')
+  button.disabled = true
+  try {
+    const response = await request('/retry', {source: source.value, sheet: sheet.value})
+    const data = await response.json()
+    byId('result').textContent = data.status
+    button.hidden = data.status === 'Synced'
+  } catch (error) {
+    byId('result').textContent = error.message
   } finally {
     button.disabled = false
   }

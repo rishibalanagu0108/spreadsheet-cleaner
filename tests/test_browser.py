@@ -26,7 +26,7 @@ def test_review_ui():
                 })
                 page.locator("#review").wait_for()
                 page.locator("#review").press("Enter")
-                check = page.get_by_role("checkbox")
+                check = page.get_by_role("checkbox", name="Apply Status · Row 2")
                 check.wait_for()
                 assert page.locator(".changed").inner_text() == "Interview"
                 check.press("Space")

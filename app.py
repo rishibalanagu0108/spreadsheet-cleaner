@@ -2,6 +2,8 @@ from datetime import date
 from pydantic import Base64Bytes, BaseModel
 from io import BytesIO
 import re
+import sqlite3
+import memory
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -74,7 +76,7 @@ async def inspect(request: Request, sheet: str = ""):
     return {"sheets": book.sheetnames, "sheet": selected, "headers": headers, "rows": ws.max_row - 1}
 
 
-def suggestions(ws, headers):
+def suggestions(ws, headers, rules=None):
     seen = {}
     changes = []
     for row in ws.iter_rows(min_row=2):
@@ -93,14 +95,17 @@ def suggestions(ws, headers):
             after = value.strip()
             reason = "Extra spaces"
             kind = "text"
-            if header.casefold() == "status":
+            saved = (rules or {}).get((header, value))
+            if saved:
+                after, reason = saved
+            elif header.casefold() == "status":
                 standard = {"interview scheduled": "Interview", "interview": "Interview",
                             "applied": "Applied", "rejected": "Rejected"}
                 if after.casefold() in standard:
                     after = standard[after.casefold()]
                     reason = "Standardize status"
             match = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", after)
-            if match and "date" in header.casefold():
+            if not saved and match and "date" in header.casefold():
                 a, b, year = map(int, match.groups())
                 if 1 <= a <= 12 and 1 <= b <= 12 and a != b and year > 0:
                     after = [date(year, a, b).isoformat(), date(year, b, a).isoformat()]
@@ -113,28 +118,35 @@ def suggestions(ws, headers):
 
 
 @app.post("/review")
-async def review(request: Request, sheet: str):
+async def review(request: Request, sheet: str, source: str = ""):
     book = await workbook(request)
-    return suggestions(*table(book, sheet))
+    ws, headers = table(book, sheet)
+    rules = memory.lookup(source.strip(), sheet) if source.strip() else {}
+    return suggestions(ws, headers, rules)
 
 
 class Edit(BaseModel):
     row: int
     col: int
     value: str
+    remember: bool = False
 
 
 class Export(BaseModel):
     file: Base64Bytes
     sheet: str
     edits: list[Edit]
+    source: str = ""
 
 
 @app.post("/export")
 def export(payload: Export):
     book = parse(payload.file)
     ws, headers = table(book, payload.sheet)
-    allowed = {(item["row"], item["col"]): item for item in suggestions(ws, headers)}
+    source = payload.source.strip()
+    rules = memory.lookup(source, payload.sheet) if source else {}
+    allowed = {(item["row"], item["col"]): item for item in suggestions(ws, headers, rules)}
+    approved = {}
     remove = []
     try:
         for edit in payload.edits:
@@ -156,6 +168,13 @@ def export(payload: Export):
                 else:
                     cell.value = value
                     cell.data_type = "s"
+                    if edit.remember:
+                        key = (item["column"], item["before"])
+                        if not source or len(value) > 500 or len(item["before"]) > 500:
+                            raise ValueError
+                        if key in approved and approved[key] != value:
+                            raise HTTPException(422, "Choose one replacement per saved rule.")
+                        approved[key] = value
     except (KeyError, TypeError, ValueError) as exc:
         raise HTTPException(422, "Review the proposed edits again before export.") from exc
     if remove and any(cell.data_type == "f" for tab in book for row in tab for cell in row):
@@ -164,4 +183,17 @@ def export(payload: Export):
         ws.delete_rows(row)
     output = BytesIO()
     book.save(output)
-    return Response(output.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    status = "No rules selected"
+    if approved:
+        try:
+            status = memory.store(source, payload.sheet, [(col, before, after)
+                                  for (col, before), after in approved.items()])
+        except (sqlite3.Error, OSError):
+            status = "Rules could not be saved"
+    return Response(output.getvalue(), headers={"X-Rule-Status": status},
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@app.post("/retry")
+def retry(source: str, sheet: str):
+    return {"status": memory.store(source.strip(), sheet, [])}
