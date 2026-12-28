@@ -21,9 +21,15 @@ The cleaner sends the source and worksheet names for rule discovery. Only explic
 
 The cleaner verifies matches against SQLite and calls add_memories with infer false. Without a key, rules remain local. After configuring a key, use **Retry memory sync** on a pending rule. Save failures leave the export available.
 
+## Hosted frontend
+
+Vercel serves the static UI. The browser calls the EC2 API directly over HTTPS under /cleaner/. Caddy checks the owner's separate access code and forwards requests to the loopback service. The RecallDesk key stays on EC2. The browser holds the access code in memory until the page closes or reloads.
+
+For a new deployment, use the production origin in deploy/Caddyfile and the matching API URL in static/app.js. Replace REPLACE_WITH_HASH on the server with a bcrypt hash from caddy hash-password. Validate and reload Caddy. Keep the actual code and generated configuration outside Git.
+
 ## Private deployment
 
-The app has no login. Bind the published port to loopback only. Keep the environment file outside the repository with mode 0600. Create a persistent data directory owned by UID 1000.
+The app has no account registration. Bind the published port to loopback only. Keep the environment file outside the repository with mode 0600. Create a persistent data directory owned by UID 1000.
 
 ```sh
 docker build -t spreadsheet-cleaner .

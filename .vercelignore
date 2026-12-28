@@ -1,0 +1,11 @@
+/.genesis
+/.venv
+/data
+/tests
+/deploy
+/*.py
+/requirements.txt
+/Dockerfile
+/.env*
+/*.xlsx
+/*.db*

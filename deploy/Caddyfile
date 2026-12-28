@@ -1,0 +1,26 @@
+recalldesk-api.duckdns.org {
+    handle_path /cleaner/* {
+        header {
+            Access-Control-Allow-Origin https://spreadsheet-cleaner-one.vercel.app
+            Access-Control-Allow-Methods "GET, POST, OPTIONS"
+            Access-Control-Allow-Headers "Authorization, Content-Type"
+            Access-Control-Expose-Headers X-Rule-Status
+            Cache-Control no-store
+        }
+        @preflight method OPTIONS
+        handle @preflight {
+            respond 204
+        }
+        handle {
+            basic_auth {
+                owner REPLACE_WITH_HASH
+            }
+            reverse_proxy 127.0.0.1:8785 {
+                header_up -Authorization
+            }
+        }
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8765
+    }
+}
