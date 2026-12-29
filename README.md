@@ -23,9 +23,9 @@ The cleaner verifies matches against SQLite and calls add_memories with infer fa
 
 ## Hosted frontend
 
-Vercel serves the static UI. The browser calls the EC2 API directly over HTTPS under /cleaner/. Caddy checks the owner's separate access code and forwards requests to the loopback service. The RecallDesk key stays on EC2. The browser holds the access code in memory until the page closes or reloads.
+Vercel serves the static UI. The browser calls the EC2 API directly over HTTPS under /cleaner/. Caddy forwards requests from the approved public IP and production origin to the loopback service. The RecallDesk key stays on EC2. Anyone sharing the approved public IP can use the cleaner.
 
-For a new deployment, use the production origin in deploy/Caddyfile and the matching API URL in static/app.js. Replace REPLACE_WITH_HASH on the server with a bcrypt hash from caddy hash-password. Validate and reload Caddy. Keep the actual code and generated configuration outside Git.
+For a new deployment, use the production origin in deploy/Caddyfile and the matching API URL in static/app.js. Replace REPLACE_WITH_OWNER_IP on the server with the owner's current public IP. Validate and reload Caddy. Update the server config when the public IP changes. Keep the generated configuration outside Git.
 
 ## Private deployment
 

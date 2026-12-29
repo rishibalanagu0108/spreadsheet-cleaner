@@ -25,10 +25,6 @@ button:hover, .drop:hover, .drag { background: #eaf5f1 }
 .fields label { display: grid; gap: 6px; font-weight: 600; min-width: 0 }
 .fields input, select { min-width: 0; font-weight: 400 }
 #status { margin-top: 16px }
-#access { padding: 24px; margin-top: 24px; background: white; border: 1px solid #dce4e8; border-radius: 16px; max-width: 460px }
-#access label { display: grid; gap: 8px; font-weight: 600 }
-#access input { min-width: 0 }
-#access-status { color: #a33a32 }
 .scroll { overflow: auto; margin: 18px 0; max-height: 52vh }
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px }
 th { background: #eff4f5; position: sticky; top: 0; color: #405963; font-size: 13px }

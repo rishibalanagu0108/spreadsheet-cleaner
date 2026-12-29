@@ -3,7 +3,7 @@ recalldesk-api.duckdns.org {
         header {
             Access-Control-Allow-Origin https://spreadsheet-cleaner-one.vercel.app
             Access-Control-Allow-Methods "GET, POST, OPTIONS"
-            Access-Control-Allow-Headers "Authorization, Content-Type"
+            Access-Control-Allow-Headers Content-Type
             Access-Control-Expose-Headers X-Rule-Status
             Cache-Control no-store
         }
@@ -11,13 +11,17 @@ recalldesk-api.duckdns.org {
         handle @preflight {
             respond 204
         }
-        handle {
-            basic_auth {
-                owner REPLACE_WITH_HASH
-            }
+        @workspace {
+            remote_ip REPLACE_WITH_OWNER_IP
+            header Origin https://spreadsheet-cleaner-one.vercel.app
+        }
+        handle @workspace {
             reverse_proxy 127.0.0.1:8785 {
                 header_up -Authorization
             }
+        }
+        handle {
+            respond "Use the approved network and production frontend." 403
         }
     }
     handle {

@@ -5,34 +5,10 @@ const status = byId('status')
 let file
 const remote = location.hostname.endsWith('.vercel.app')
 const api = remote ? 'https://recalldesk-api.duckdns.org/cleaner' : ''
-let authorization
-
 async function send(path, options = {}) {
-  const headers = new Headers(options.headers)
-  if (remote) headers.set('Authorization', authorization)
-  const response = await fetch(api + path, {...options, headers, redirect: 'error'})
-  if (response.status === 401) throw Error('Check your private access code.')
+  const response = await fetch(api + path, {...options, redirect: 'error'})
+  if (response.status === 403) throw Error('Connect to your approved network to use the cleaner.')
   return response
-}
-
-if (remote) {
-  const access = byId('access')
-  access.hidden = false
-  byId('upload').hidden = true
-  access.onsubmit = async event => {
-    event.preventDefault()
-    try {
-      authorization = 'Basic ' + btoa('owner:' + byId('code').value.trim())
-      const response = await send('/')
-      if (!response.ok) throw Error('Unable to reach the cleaner.')
-      byId('code').value = ''
-      access.hidden = true
-      byId('upload').hidden = false
-      picker.focus()
-    } catch (error) {
-      byId('access-status').textContent = error.message
-    }
-  }
 }
 
 async function request(path, params = {}) {
